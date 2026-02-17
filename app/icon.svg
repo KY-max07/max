@@ -1,0 +1,7 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Left Square (Lighter) -->
+  <rect x="3" y="10" width="12" height="12" rx="2" fill="#d4d4d4" />
+  
+  <!-- Right Square (Darker) -->
+  <rect x="17" y="10" width="12" height="12" rx="2" fill="#a3a3a3" />
+</svg>
