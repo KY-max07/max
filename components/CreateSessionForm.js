@@ -5,7 +5,8 @@ import React, { useState } from "react";
 const CreateSessionForm = ({ onCreateSession, onCancel }) => {
   const [formData, setFormData] = useState({
     title: "",
-    duration: "01:00", // HH:MM string
+    hours: 1,
+    minutes: 0,
     deadline: "",
     label: "Study", // Default
   });
@@ -38,10 +39,13 @@ const CreateSessionForm = ({ onCreateSession, onCancel }) => {
         }
     }
 
-    // Parse HH:MM
-    const [h, m] = formData.duration.split(':').map(Number);
-    const totalHours = (h || 0) + (m || 0) / 60;
+    const totalHours = (Number(formData.hours) || 0) + (Number(formData.minutes) || 0) / 60;
     
+    if (totalHours <= 0) {
+        alert("Please enter a valid duration.");
+        return;
+    }
+
     onCreateSession({
         ...formData,
         targetHours: totalHours,
@@ -72,20 +76,42 @@ const CreateSessionForm = ({ onCreateSession, onCancel }) => {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        {/* Target Duration (HH:MM) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Target Duration (Hours & Minutes) */}
         <div className="col-span-1">
             <label className="block text-sm font-medium text-gray-400 mb-1">
-                Target Duration (HH:MM)
+                Duration
             </label>
-            <input
-                type="time"
-                name="duration"
-                value={formData.duration}
-                onChange={handleChange}
-                required
-                className="w-full bg-neutral-800/80 text-white rounded px-3 py-2  focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-neutral-700"
-            />
+            <div className="flex gap-2">
+                <div className="relative flex-1">
+                    <input
+                        type="number"
+                        name="hours"
+                        min="0"
+                        max="24"
+                        value={formData.hours}
+                        onChange={handleChange}
+                        required
+                        placeholder="Hr"
+                        className="w-full bg-neutral-800/80 text-white rounded px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-neutral-700 text-center"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none">h</span>
+                </div>
+                <div className="relative flex-1">
+                    <input
+                        type="number"
+                        name="minutes"
+                        min="0"
+                        max="59"
+                        value={formData.minutes}
+                        onChange={handleChange}
+                        required
+                        placeholder="Min"
+                        className="w-full bg-neutral-800/80 text-white rounded px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-neutral-700 text-center"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none">m</span>
+                </div>
+            </div>
         </div>
 
         {/* Label */}

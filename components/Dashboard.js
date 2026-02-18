@@ -31,7 +31,7 @@ const Dashboard = ({ sessions, onStartNewSession }) => {
 
   if (isCreating) {
     return (
-      <div className="w-full max-w-4xl md:mx-auto pt-5 md:px-6">
+      <div className="w-full max-w-4xl md:mx-auto pt-24 px-4 md:px-6">
         <Header />
         <CreateSessionForm
           onCreateSession={handleCreateSession}
@@ -54,7 +54,7 @@ const Dashboard = ({ sessions, onStartNewSession }) => {
   return (
     <div className="w-full"> 
           <Header onNewSession={() => setIsCreating(true)} />  
-    <div className="w-full max-w-4xl mx-auto space-y-8 pt-15 md:px-6 ">
+    <div className="w-full max-w-4xl mx-auto space-y-8 pt-24 px-4 md:px-6 ">
     
       
       {/* Header */}
