@@ -300,7 +300,7 @@ const StudyTimer = ({
     <div className="fixed inset-0 bg-black z-50 flex flex-col overflow-hidden text-neutral-200">
        
        {/* Top Bar: Title & Controls */}
-       <div className="w-full justify-between items-start p-[4vmin] z-20 shrink-0 hidden md:flex">
+       <div className="w-full justify-between items-start p-[4vmin] z-20 shrink-0 [@media(max-height:500px)]:hidden flex">
            {/* Left: Title */}
            <div className="flex flex-col">
                 <h1 className="text-neutral-500 text-[3vmin] md:text-xl capitalize font-semibold tracking-tight leading-none">{session?.title || "STUDY SESSION"}</h1>
@@ -329,7 +329,7 @@ const StudyTimer = ({
                         )}
                     </button>
                 )}
-                <span className="text-neutral-600 text-[2.5vmin] md:text-xs uppercase tracking-widest font-semibold hidden sm:inline-block">
+                <span className="text-neutral-600 text-[2.5vmin] md:text-xs uppercase tracking-widest font-semibold [@media(max-height:500px)]:hidden inline-block">
                     {isSleeping ? "Zzz..." : "Awake"}
                 </span>
                 <label className="relative inline-flex items-center cursor-pointer group origin-right" style={{ transform: 'scale(0.8)' }}>
@@ -350,7 +350,7 @@ const StudyTimer = ({
        </div>
 
       {/* Center: Digital Eyes */}
-      <div className="flex-1 items-center justify-center relative w-full min-h-0 hidden md:flex">
+      <div className="flex-1 items-center justify-center relative w-full min-h-0 [@media(max-height:500px)]:hidden flex">
           
         {/* Eyes Container */}
         <div 
@@ -424,13 +424,13 @@ const StudyTimer = ({
         </div>
         
         {/* Target - Hidden on small screens */}
-        <div className="text-neutral-500 text-[2.5vmin] md:text-sm mt-[1vmin] hidden md:block">
+        <div className="text-neutral-500 text-[2.5vmin] md:text-sm mt-[1vmin] [@media(max-height:500px)]:hidden block">
             TARGET: {formatTime(targetSeconds)}
         </div>
         
         {!isCompleted && (
             /* Buttons - Hidden on small screens, pure timer view */
-            <div className="mt-[3vmin] gap-[2vmin] pointer-events-auto origin-bottom hidden md:flex">
+            <div className="mt-[3vmin] gap-[2vmin] pointer-events-auto origin-bottom [@media(max-height:500px)]:hidden flex">
             {isActive ? (
                 <button
                 onClick={() => setIsActive(false)}
@@ -466,7 +466,7 @@ const StudyTimer = ({
                  <h2 className="text-[18vmin] text-transparent bg-clip-text bg-gradient-to-b from-white to-neutral-400 font-doto animate-bounce">
                      WELL DONE!
                  </h2>
-                 <p className="text-neutral-400 text-[3vmin] md:text-xl mt-4 hidden md:block">Session Complete</p>
+                 <p className="text-neutral-400 text-[3vmin] md:text-xl mt-4 [@media(max-height:500px)]:hidden block">Session Complete</p>
              </div>
         </div>
       )}
