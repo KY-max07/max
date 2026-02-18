@@ -70,13 +70,8 @@ export default function Home() {
           />
         ) : (
           <div className="flex flex-col items-center w-full">
-            <button 
-                onClick={() => setCurrentView("dashboard")}
-                className="self-start mb-4 text-gray-400 hover:text-white flex items-center gap-2 transition-colors"
-            >
-                ← Back to Dashboard
-            </button>
-            <div className="w-full max-w-2xl">
+
+            <div className="w-full max-w-2xl"> 
                 <StudyTimer 
                     session={activeSession} 
                     onSessionComplete={handleCompleteSession} 

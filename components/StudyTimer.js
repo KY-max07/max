@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Webcam from "react-webcam";
 import * as tf from "@tensorflow/tfjs";
 import * as blazeface from "@tensorflow-models/blazeface";
+import { usePiP } from "../hooks/usePiP";
 
 const StudyTimer = ({
   onSessionComplete,
@@ -13,6 +14,12 @@ const StudyTimer = ({
   const [model, setModel] = useState(null);
   const [loading, setLoading] = useState(true);
   
+  // PiP Hook
+  const { isPiPActive, togglePiP, PiPContainer, isSupported } = usePiP({
+      width: 500,
+      height: 500,
+  });
+
   // Timer State
   const [isActive, setIsActive] = useState(false);
   const targetSeconds = (session?.targetHours || 1) * 3600;
@@ -231,26 +238,35 @@ const StudyTimer = ({
 
   // Timer Logic
   useEffect(() => {
-    let timer;
-    if (isActive && (!isDistracted || isSleeping) && !isCompleted) {
-      timer = setInterval(() => {
-        setTimeSpent((prev) => {
-            const newValue = prev + 1;
-            if (newValue >= targetSeconds) {
-                // Goal Reached!
-                setIsCompleted(true);
-                setIsActive(false);
-                playSuccess();
-                setTimeout(() => {
-                    onSessionComplete(newValue);
-                }, 4000); // Show success for 4 seconds then exit
-            }
-            return newValue;
-        });
-      }, 1000);
-    } 
-    return () => clearInterval(timer);
-  }, [isActive, isDistracted, targetSeconds, onSessionComplete, isCompleted, isSleeping]);
+    let intervalId;
+    
+    const shouldRun = isActive && (!isDistracted || isSleeping) && !isCompleted;
+
+    if (shouldRun) {
+      // When starting or resuming, set the "effective start time"
+      // This calculates back in time to where 0 would have been based on current progress
+      const effectiveStartTime = Date.now() - (timeSpent * 1000);
+      
+      intervalId = setInterval(() => {
+        const now = Date.now();
+        const totalSeconds = Math.floor((now - effectiveStartTime) / 1000);
+        
+        if (totalSeconds >= targetSeconds) {
+            setTimeSpent(targetSeconds);
+            setIsCompleted(true);
+            setIsActive(false);
+            playSuccess();
+            setTimeout(() => {
+                onSessionComplete(targetSeconds);
+            }, 4000);
+        } else {
+            setTimeSpent(totalSeconds);
+        }
+      }, 1000); // Update every second (UI only, logic is drift-proof)
+    }
+
+    return () => clearInterval(intervalId);
+  }, [isActive, isDistracted, isSleeping, isCompleted, targetSeconds, onSessionComplete]);
 
 
   const formatTime = (seconds) => {
@@ -268,10 +284,9 @@ const StudyTimer = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center overflow-hidden">
-      {/* Hidden Webcam for Logic */}
-      {/* Hidden Webcam for Logic */}
-      {!isSleeping && (
+    <>
+    {/* Hidden Webcam for Logic - Kept in Main Window to avoid TF.js context issues */}
+    {!isSleeping && (
         <Webcam
             ref={webcamRef}
             className="absolute opacity-0 pointer-events-none"
@@ -279,134 +294,166 @@ const StudyTimer = ({
             height={480}
             videoConstraints={{ facingMode: "user" }}
         />
-      )}
+    )}
 
-       {/* Top Left: Title & Status */}
-       <div className="absolute top-8 left-8 z-20">
-            <h1 className="text-neutral-600 text-xl capitalize font-semibold">{session?.title || "STUDY SESSION"}</h1>
-            {session?.deadline && (
-                <p className="text-neutral-600 text-xs mt-1 opacity-100 font-semibold">
-                    DEADLINE : {new Date(session.deadline).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                </p>
-            )}
+    <PiPContainer>
+    <div className="fixed inset-0 bg-black z-50 flex flex-col overflow-hidden text-neutral-200">
+       
+       {/* Top Bar: Title & Controls */}
+       <div className="w-full justify-between items-start p-[4vmin] z-20 shrink-0 hidden md:flex">
+           {/* Left: Title */}
+           <div className="flex flex-col">
+                <h1 className="text-neutral-500 text-[3vmin] md:text-xl capitalize font-semibold tracking-tight leading-none">{session?.title || "STUDY SESSION"}</h1>
+                {session?.deadline && (
+                    <p className="text-neutral-600 text-[2.5vmin] md:text-xs mt-1 font-semibold">
+                        DUE: {new Date(session.deadline).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                    </p>
+                )}
+           </div>
+
+           {/* Right: Controls */}
+           <div className="flex items-center gap-[2vmin]">
+                {isSupported && (
+                    <button
+                        onClick={togglePiP}
+                        className="p-[1vmin] text-neutral-500 hover:text-white transition-colors"
+                        title={isPiPActive ? "Exit PiP" : "Enter PiP"}
+                    >
+                        {isPiPActive ? (
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-[4vmin] h-[4vmin] max-w-[20px] max-h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="" strokeLinejoin=""><path d="M18 6L6 18M6 6l12 12"/></svg>
+                        ) : (
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-[4vmin] h-[4vmin] max-w-[20px] max-h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="" strokeLinejoin="round">
+                                <rect x="2" y="2" width="20" height="20" rx="2.5" ry="2.5" />
+                                <rect x="13" y="13" width="18" height="18" rx="1" stroke="black" fill="currentColor" />
+                            </svg>
+                        )}
+                    </button>
+                )}
+                <span className="text-neutral-600 text-[2.5vmin] md:text-xs uppercase tracking-widest font-semibold hidden sm:inline-block">
+                    {isSleeping ? "Zzz..." : "Awake"}
+                </span>
+                <label className="relative inline-flex items-center cursor-pointer group origin-right" style={{ transform: 'scale(0.8)' }}>
+                    <input 
+                        type="checkbox" 
+                        checked={isSleeping}
+                        onChange={() => {
+                            const nextState = !isSleeping;
+                            setIsSleeping(nextState);
+                            if (nextState) playSleep();
+                            else playWake();
+                        }}
+                        className="sr-only peer" 
+                    />
+                    <div className="w-[10vmin] max-w-[56px] h-[5vmin] max-h-[28px] bg-gray-800 peer-focus:outline-none ring-1 ring-white/5 rounded peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[10%] after:left-[10%] after:bg-gray-500 after:rounded after:h-[80%] after:aspect-square after:transition-all peer-checked:bg-indigo-900/50 peer-checked:after:bg-indigo-400 peer-checked:after:shadow-[0_0_10px_rgba(129,140,248,0.5)]"></div>
+                </label>
+           </div>
        </div>
 
-       <div className="absolute top-8 right-8 z-20 flex items-center gap-3">
-            <span className="text-neutral-500 text-sm uppercase tracking-widest opacity-80">
-                {isSleeping ? "Zzz..." : "Awake"}
-            </span>
-            <label className="relative inline-flex items-center cursor-pointer group">
-                <input 
-                    type="checkbox" 
-                    checked={isSleeping}
-                    onChange={() => {
-                        const nextState = !isSleeping;
-                        setIsSleeping(nextState);
-                        if (nextState) playSleep();
-                        else playWake();
-                    }}
-                    className="sr-only peer" 
+      {/* Center: Digital Eyes */}
+      <div className="flex-1 items-center justify-center relative w-full min-h-0 hidden md:flex">
+          
+        {/* Eyes Container */}
+        <div 
+            onClick={handleEyeClick}
+            className={`flex justify-center items-center gap-[4vmin] transition-transform duration-100 ease-out will-change-transform cursor-pointer
+                ${interactionState === 'pain' ? 'animate-bounce scale-95' : ''}
+            `}
+            style={{ transform: `translate(${eyePosition.x}px, ${eyePosition.y}px)` }}
+        >
+            {/* Left Eye */}
+            <div className={`relative w-[25vmin] h-[25vmin] max-w-[150px] max-h-[150px] bg-white/80 rounded overflow-hidden transition-all duration-300`}>
+                {/* Eyelid (Top) */}
+                <div 
+                    className={`absolute top-0 left-0 w-full bg-black transition-all duration-300 ease-cubic-bezier(0.4, 0, 0.2, 1) z-20
+                        ${eyeState === 'blink' ? 'h-full' : ''}
+                        ${eyeState === 'sleep' ? 'h-[80%]' : ''}
+                        ${eyeState === 'angry' ? 'h-[45%] origin-bottom-right rotate-12 scale-110' : ''}
+                        ${eyeState === 'happy' ? 'h-[55%] rounded-b-[60px]' : 'h-0'}
+                        ${eyeState === 'pain' ? 'h-[40%] origin-bottom-left -rotate-45' : ''}
+                    `}
                 />
-                <div className="w-14 h-7 bg-gray-700/50 peer-focus:outline-none ring-1 ring-white/10 rounded peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[4px] after:left-[9px] after:bg-gray-400 after:rounded after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-900/80 peer-checked:after:bg-indigo-400 peer-checked:after:shadow-[0_0_10px_rgba(129,140,248,0.8)] shadow-inner"></div>
-            </label>
-       </div>
+                {/* Eyelid (Bottom) */}
+                <div 
+                    className={`absolute bottom-0 left-0 w-full bg-black transition-all duration-300 ease-in-out z-20
+                        ${eyeState === 'sleep' ? 'h-[10%]' : ''}
+                        ${eyeState === 'happy' ? 'h-[40%] rounded-t-[60px]' : 'h-0'}
+                        ${eyeState === 'pain' ? 'h-[40%] origin-top-right rotate-45' : ''}
+                    `}
+                />
+            </div>
 
-      {/* Digital Eyes Container - Centered */}
-      <div 
-        onClick={handleEyeClick}
-        className={`relative bottom-20 w-full max-w-2xl h-50 flex justify-center items-center gap-10 transition-transform duration-100 ease-out will-change-transform cursor-pointer
-            ${interactionState === 'pain' ? 'animate-bounce scale-95' : ''}
-        `}
-        style={{ transform: `translate(${eyePosition.x}px, ${eyePosition.y}px)` }}
-      >
-        
-        {/* Left Eye */}
-        <div className={`relative w-32 h-32 bg-white rounded overflow-hidden transition-all duration-300`}>
-           {/* Eyelid (Top) */}
-           <div 
-             className={`absolute top-0 left-0 w-full bg-black transition-all duration-300 ease-cubic-bezier(0.4, 0, 0.2, 1) z-20
-                ${eyeState === 'blink' ? 'h-full' : ''}
-                ${eyeState === 'sleep' ? 'h-[80%]' : ''}
-                ${eyeState === 'angry' ? 'h-[45%] origin-bottom-right rotate-12 scale-110' : ''}
-                ${eyeState === 'happy' ? 'h-[55%] rounded-b-[60px]' : 'h-0'}
-                ${eyeState === 'pain' ? 'h-[40%] origin-bottom-left -rotate-45' : ''}
-             `}
-           />
-           {/* Eyelid (Bottom) */}
-           <div 
-             className={`absolute bottom-0 left-0 w-full bg-black transition-all duration-300 ease-in-out z-20
-                ${eyeState === 'sleep' ? 'h-[10%]' : ''}
-                ${eyeState === 'happy' ? 'h-[40%] rounded-t-[60px]' : 'h-0'}
-                ${eyeState === 'pain' ? 'h-[40%] origin-top-right rotate-45' : ''}
-             `}
-           />
-
+            {/* Right Eye */}
+            <div className={`relative w-[25vmin] h-[25vmin] max-w-[150px] max-h-[150px] bg-white/80 rounded overflow-hidden shadow-[0_0_50px_rgba(255,255,255,0.05)] transition-all duration-300 ${interactionState === 'pain' ? 'shadow-[0_0_50px_rgba(255,0,0,0.4)]' : ''}`}>
+                {/* Eyelid (Top) */}
+                    <div 
+                    className={`absolute top-0 left-0 w-full bg-black transition-all duration-300 ease-cubic-bezier(0.4, 0, 0.2, 1) z-20
+                        ${eyeState === 'blink' ? 'h-full' : ''}
+                        ${eyeState === 'sleep' ? 'h-[80%]' : ''}
+                        ${eyeState === 'angry' ? 'h-[45%] origin-bottom-left -rotate-12 scale-110' : ''}
+                        ${eyeState === 'happy' ? 'h-[55%] rounded-b-[60px]' : 'h-0'}
+                        ${eyeState === 'pain' ? 'h-[40%] origin-bottom-right rotate-45' : ''}
+                    `}
+                />
+                {/* Eyelid (Bottom) */}
+                <div 
+                    className={`absolute bottom-0 left-0 w-full bg-black transition-all duration-300 ease-in-out z-20
+                        ${eyeState === 'sleep' ? 'h-[10%]' : ''}
+                        ${eyeState === 'happy' ? 'h-[40%] rounded-t-[60px]' : 'h-0'}
+                        ${eyeState === 'pain' ? 'h-[40%] origin-top-left -rotate-45' : ''}
+                    `}
+                />
+            </div>
         </div>
 
-        {/* Right Eye */}
-        <div className={`relative w-32 h-32 bg-white rounded overflow-hidden shadow-[0_0_50px_rgba(255,255,255,0.1)] transition-all duration-300 ${interactionState === 'pain' ? 'shadow-[0_0_50px_rgba(255,0,0,0.4)]' : ''}`}>
-           {/* Eyelid (Top) */}
-            <div 
-             className={`absolute top-0 left-0 w-full bg-black transition-all duration-300 ease-cubic-bezier(0.4, 0, 0.2, 1) z-20
-                ${eyeState === 'blink' ? 'h-full' : ''}
-                ${eyeState === 'sleep' ? 'h-[80%]' : ''}
-                ${eyeState === 'angry' ? 'h-[45%] origin-bottom-left -rotate-12 scale-110' : ''}
-                ${eyeState === 'happy' ? 'h-[55%] rounded-b-[60px]' : 'h-0'}
-                ${eyeState === 'pain' ? 'h-[40%] origin-bottom-right rotate-45' : ''}
-             `}
-           />
-           {/* Eyelid (Bottom) */}
-           <div 
-             className={`absolute bottom-0 left-0 w-full bg-black transition-all duration-300 ease-in-out z-20
-                ${eyeState === 'sleep' ? 'h-[10%]' : ''}
-                ${eyeState === 'happy' ? 'h-[40%] rounded-t-[60px]' : 'h-0'}
-                ${eyeState === 'pain' ? 'h-[40%] origin-top-left -rotate-45' : ''}
-             `}
-           />
-
-        </div>
+        {/* Distraction Overlay (Flex Center) */}
+        {isDistracted && isActive && !isSleeping && !isCompleted && (
+            <div className="absolute inset-0 flex items-center justify-center z-40 bg-black/60 backdrop-blur-sm pointer-events-none">
+                <h2 className="text-red-500 font-bold text-[8vmin] tracking-widest animate-pulse font-doto drop-shadow-[0_0_20px_rgba(220,38,38,0.5)]">
+                    DISTRACTED!
+                </h2>
+            </div>
+        )}
       </div>
 
-       {/* Distraction Warning Overlay Text */}
-       {isDistracted && isActive && !isSleeping && !isCompleted && (
-           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 mt-48 z-40 pointer-events-none bg-black p-10">
-               <h2 className="text-red-600 font-bold text-5xl tracking-widest animate-pulse font-doto">DISTRACTED!</h2>
-           </div>
-       )}
-
-      {/* Timer Display - Bottom Center */}
-      <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center z-10 w-full max-w-md">
-        <div className={`text-7xl font-doto tracking-widest transition-colors duration-500 ${
-            isDistracted && isActive && session?.maxInspection && !isSleeping ? "text-red-500/50" : "text-white"
-        }`}>
+       {/* Bottom: Timer & Actions */}
+      <div className="flex flex-col items-center justify-center min-[350px]:justify-end pb-[4vmin] z-30 w-full flex-1 min-[350px]:flex-none min-[350px]:shrink-0">
+        <div className={`font-doto tracking-widest transition-colors duration-500 leading-none ${
+            isDistracted && isActive && session?.maxInspection && !isSleeping ? "text-red-500/50" : "text-neutral-400"
+        }`} style={{ fontSize: 'min(15vw, 75px, 80vh)' }}> {/* Larger on small screens */}
           {formatTime(timeSpent)}
         </div>
-        <div className="text-gray-500 text-sm mt-4">
+        
+        {/* Target - Hidden on small screens */}
+        <div className="text-neutral-500 text-[2.5vmin] md:text-sm mt-[1vmin] hidden md:block">
             TARGET: {formatTime(targetSeconds)}
         </div>
         
         {!isCompleted && (
-            <div className="mt-8 flex gap-4 pointer-events-auto">
+            /* Buttons - Hidden on small screens, pure timer view */
+            <div className="mt-[3vmin] gap-[2vmin] pointer-events-auto origin-bottom hidden md:flex">
             {isActive ? (
                 <button
                 onClick={() => setIsActive(false)}
-                className="px-8 py-3 bg-red-500/20 text-red-500 rounded hover:bg-red-500/20 transition-all backdrop-blur-md"
+                className="group p-[2vmin] bg-red-500/10 text-red-500 rounded hover:bg-red-500/20 transition-all flex items-center justify-center"
+                title="Pause"
                 >
-                Pause
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-[4vmin] h-[4vmin] max-w-[24px] max-h-[24px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
                 </button>
             ) : (
                 <button
                 onClick={() => setIsActive(true)}
-                className="px-8 py-3 bg-white/10 text-white rounded hover:bg-white/20 transition-all backdrop-blur-md"
+                className="group p-[2vmin] bg-neutral-900 text-white rounded hover:bg-white/10 transition-all flex items-center justify-center"
+                title="Start"
                 >
-                Start
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-[4vmin] h-[4vmin] max-w-[24px] max-h-[24px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M5 3l14 9-14 9V3z" /></svg>
                 </button>
             )}
             <button
                 onClick={() => onSessionComplete(timeSpent)}
-                className="px-8 py-3 bg-neutral-900 text-gray-400 rounded hover:bg-gray-800/80 transition-all backdrop-blur-md"
+                className="group p-[2vmin] bg-neutral-900 text-neutral-400 rounded hover:bg-neutral-800 transition-all flex items-center justify-center"
+                title="End"
             >
-                End
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-[4vmin] h-[4vmin] max-w-[24px] max-h-[24px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="1" /></svg>
             </button>
             </div>
         )}
@@ -414,22 +461,24 @@ const StudyTimer = ({
 
       {/* Success Overlay */}
       {isCompleted && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black z-50 animate-in fade-in active:animate-out fade-out duration-1000">
+        <div className="absolute inset-0 flex items-center justify-center bg-black z-50 animate-in fade-in zoom-in duration-500">
              <div className="text-center">
-                 <h2 className="text-6xl text-transparent bg-clip-text bg-white font-doto">
+                 <h2 className="text-[18vmin] text-transparent bg-clip-text bg-gradient-to-b from-white to-neutral-400 font-doto animate-bounce">
                      WELL DONE!
                  </h2>
-                 <p className="text-white text-xl mt-4">Session Complete</p>
+                 <p className="text-neutral-400 text-[3vmin] md:text-xl mt-4 hidden md:block">Session Complete</p>
              </div>
         </div>
       )}
 
       {loading && (
         <div className="absolute inset-0 bg-black flex items-center justify-center z-50">
-          <div className="text-white font-doto text-5xl">wake up, max!</div>
+          <div className="text-neutral-500 font-doto text-4xl">wake up, max...</div>
         </div>
       )}
     </div>
+    </PiPContainer>
+    </>
   );
 };
 
