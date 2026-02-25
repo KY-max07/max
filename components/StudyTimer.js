@@ -417,10 +417,34 @@ const StudyTimer = ({
 
        {/* Bottom: Timer & Actions */}
       <div className="flex flex-col items-center justify-center min-[350px]:justify-end pb-[4vmin] z-30 w-full flex-1 min-[350px]:flex-none min-[350px]:shrink-0">
-        <div className={`font-doto tracking-widest transition-colors duration-500 leading-none ${
-            isDistracted && isActive && session?.maxInspection && !isSleeping ? "text-red-500/50" : "text-neutral-400"
-        }`} style={{ fontSize: 'min(15vw, 75px, 80vh)' }}> {/* Larger on small screens */}
-          {formatTime(timeSpent)}
+        <div className="flex items-center justify-center gap-2">
+            <div className={`font-doto tracking-widest transition-colors duration-500 leading-none ${
+                isDistracted && isActive && session?.maxInspection && !isSleeping ? "text-red-500/50" : "text-neutral-400"
+            }`} style={{ fontSize: 'min(15vw, 75px, 80vh)' }}> {/* Larger on small screens */}
+              {formatTime(timeSpent)}
+            </div>
+            
+            {isPiPActive && !isCompleted && (
+                <div className="hidden items-center  pointer-events-auto [@media(max-height:500px)]:flex">
+                    {isActive ? (
+                        <button
+                        onClick={() => setIsActive(false)}
+                        className="group bg-red-500/20 p-1 text-red-500 rounded-full hover:bg-red-500/20 transition-all flex items-center justify-center"
+                        title="Pause"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 max-w-[24px] max-h-[24px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
+                        </button>
+                    ) : (
+                        <button
+                        onClick={() => setIsActive(true)}
+                        className="group bg-neutral-800 p-1 text-white rounded-full hover:bg-white/10 transition-all flex items-center justify-center"
+                        title="Start"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 max-w-[24px] max-h-[24px] relative left-0.5" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M5 3l14 9-14 9V3z" /></svg>
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
         
         {/* Target - Hidden on small screens */}
